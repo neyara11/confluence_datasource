@@ -12,76 +12,133 @@ identity:
     pt_BR: Confluence Datasource
     ja_JP: Confluence Datasource
   icon: icon.svg
-credentials_for_provider:
-  deployment_type:
-    type: select
-    required: true
-    default: cloud
-    label:
-      en_US: Deployment Type
-      zh_Hans: 部署类型
-    options:
-      - value: cloud
-        label:
-          en_US: Confluence Cloud
-          zh_Hans: Confluence Cloud
-      - value: server
-        label:
-          en_US: Confluence Server / Data Center
-          zh_Hans: Confluence Server / Data Center
-  url:
-    type: text-input
-    required: false
-    label:
-      en_US: Confluence URL
-      zh_Hans: Confluence URL
-    placeholder:
-      en_US: "https://your-domain.atlassian.net/wiki"
-      zh_Hans: "https://your-domain.atlassian.net/wiki"
-    help:
-      en_US: Required for Server/Data Center. For Cloud leave empty.
-      zh_Hans: Server/Data Center 必填。Cloud 请留空。
-  email:
-    type: text-input
-    required: false
-    label:
-      en_US: Email
-      zh_Hans: 邮箱
-    placeholder:
-      en_US: "you@example.com"
-      zh_Hans: "you@example.com"
-    help:
-      en_US: Your Atlassian account email (required for Confluence Cloud).
-      zh_Hans: 您的 Atlassian 账户邮箱（Confluence Cloud 必填）。
-  token_type:
-    type: select
-    required: true
-    default: basic
-    label:
-      en_US: Token Type
-      zh_Hans: 令牌类型
-    options:
-      - value: Basic
-        label:
-          en_US: Basic (Confluence Cloud)
-          zh_Hans: Basic (Confluence Cloud)
-      - value: Bearer
-        label:
-          en_US: Bearer (Confluence Server/Data Center)
-          zh_Hans: Bearer (Confluence Server/Data Center)
-  token:
-    type: secret-input
-    required: true
-    label:
-      en_US: API Token
-      zh_Hans: API 令牌
-    placeholder:
-      en_US: "Your Atlassian API token or Personal Access Token"
-      zh_Hans: "您的 Atlassian API 令牌或个人访问令牌"
-    help:
-      en_US: Create an API token from your Atlassian account settings.
-      zh_Hans: 从您的 Atlassian 帐户设置创建 API 令牌。
-    url: https://id.atlassian.com/manage-profile/security/api-tokens
+oauth_schema:
+  client_schema:
+    - name: deployment_type
+      type: select
+      required: true
+      default: cloud
+      label:
+        zh_Hans: 部署类型
+        en_US: Deployment Type
+      options:
+        - value: cloud
+          label:
+            zh_Hans: Confluence Cloud
+            en_US: Confluence Cloud
+        - value: server
+          label:
+            zh_Hans: Confluence Server / Data Center
+            en_US: Confluence Server / Data Center
+    - name: client_id
+      type: secret-input
+      required: false
+      label:
+        zh_Hans: Client ID
+        en_US: Client ID
+      help:
+        zh_Hans: 从 Confluence 集成页面获取 (Cloud OAuth)
+        en_US: Get from Confluence Integrations page (Cloud OAuth)
+      url: https://developer.atlassian.com/console/myapps/
+    - name: client_secret
+      type: secret-input
+      required: false
+      label:
+        zh_Hans: Client Secret
+        en_US: Client Secret
+      help:
+        zh_Hans: 从 Confluence 集成页面获取 (Cloud OAuth)
+        en_US: Get from Confluence Integrations page (Cloud OAuth)
+      url: https://developer.atlassian.com/console/myapps/
+    - name: server_url
+      type: text-input
+      required: false
+      label:
+        zh_Hans: Confluence URL
+        en_US: Confluence URL
+      placeholder:
+        zh_Hans: "https://your-instance.com/confluence"
+        en_US: "https://your-instance.com/confluence"
+      help:
+        zh_Hans: Confluence Server/Data Center 的 Base URL (Server 必填)
+        en_US: Base URL of your Confluence Server/Data Center instance
+    - name: server_token_type
+      type: select
+      required: false
+      default: Bearer
+      label:
+        zh_Hans: Token Type
+        en_US: Token Type
+      options:
+        - value: Basic
+          label:
+            zh_Hans: Basic (用户名:密码 base64)
+            en_US: Basic (username:password base64)
+        - value: Bearer
+          label:
+            zh_Hans: Bearer (Personal Access Token)
+            en_US: Bearer (Personal Access Token)
+      help:
+        zh_Hans: 认证类型。Server/DC 推荐使用 Bearer + PAT
+        en_US: Auth type. For Server/DC, Bearer + PAT is recommended
+    - name: server_token
+      type: secret-input
+      required: false
+      label:
+        zh_Hans: API Token / PAT
+        en_US: API Token / PAT
+      placeholder:
+        zh_Hans: "Personal Access Token 或 base64(user:pass)"
+        en_US: "Personal Access Token or base64(user:pass)"
+      help:
+        zh_Hans: Confluence Server/Data Center 认证令牌
+        en_US: Authentication token for Confluence Server/Data Center
+  credentials_schema:
+    - name: access_token
+      type: secret-input
+      label:
+        zh_Hans: Access Token
+        en_US: Access Token
+    - name: refresh_token
+      type: secret-input
+      label:
+        zh_Hans: Refresh Token
+        en_US: Refresh Token
+    - name: workspace_id
+      type: text-input
+      label:
+        zh_Hans: Workspace ID
+        en_US: Workspace ID
+    - name: workspace_name
+      type: text-input
+      label:
+        zh_Hans: Workspace Name
+        en_US: Workspace Name
+    - name: workspace_icon
+      type: text-input
+      label:
+        zh_Hans: Workspace Icon
+        en_US: Workspace Icon
+    - name: deployment_type
+      type: text-input
+      label:
+        zh_Hans: Deployment Type
+        en_US: Deployment Type
+    - name: server_url
+      type: text-input
+      label:
+        zh_Hans: Server URL
+        en_US: Server URL
+    - name: server_token_type
+      type: text-input
+      label:
+        zh_Hans: Server Token Type
+        en_US: Server Token Type
+    - name: server_token
+      type: secret-input
+      label:
+        zh_Hans: Server Token
+        en_US: Server Token
 
 provider_type: online_document
 

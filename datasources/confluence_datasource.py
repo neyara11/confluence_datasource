@@ -21,48 +21,23 @@ logger = logging.getLogger(__name__)
 
 class ConfluenceDataSource(OnlineDocumentDatasource):
     _CLOUD_API_BASE = "https://api.atlassian.com/ex/confluence"
-    _ACCESSIBLE_RESOURCES_URL = "https://api.atlassian.com/oauth/token/accessible-resources"
 
     def _is_cloud(self) -> bool:
         return self.runtime.credentials.get("deployment_type", "cloud") == "cloud"
 
     def _auth_headers(self) -> dict[str, str]:
         if self._is_cloud():
-            email = self.runtime.credentials.get("email")
-            token = self.runtime.credentials.get("token")
-            auth_value = base64.b64encode(f"{email}:{token}".encode()).decode()
+            access_token = self.runtime.credentials.get("access_token")
             return {
-                "Authorization": f"Basic {auth_value}",
+                "Authorization": f"Bearer {access_token}",
                 "Accept": "application/json",
             }
-        token_type = self.runtime.credentials.get("token_type", "Bearer")
-        token = self.runtime.credentials.get("token")
+        server_token = self.runtime.credentials.get("server_token")
+        server_token_type = self.runtime.credentials.get("server_token_type", "Bearer")
         return {
-            "Authorization": f"{token_type} {token}",
+            "Authorization": f"{server_token_type} {server_token}",
             "Accept": "application/json",
         }
-
-    def _get_cloud_id(self) -> str:
-        cloud_id = self.runtime.credentials.get("workspace_id")
-        if cloud_id:
-            return cloud_id
-
-        headers = self._auth_headers()
-        resp = requests.get(self._ACCESSIBLE_RESOURCES_URL, headers=headers, timeout=30)
-        if resp.status_code != 200:
-            raise ValueError(
-                f"Failed to resolve Confluence Cloud workspace: HTTP {resp.status_code}"
-            )
-        resources = resp.json()
-        if not resources:
-            raise ValueError("No Confluence workspace found for this account.")
-        return resources[0]["id"]
-
-    def _get_server_base_url(self) -> str:
-        url = self.runtime.credentials.get("url", "")
-        if not url:
-            raise ValueError("Confluence URL is required for Server/Data Center.")
-        return url.rstrip("/")
 
     def _get_pages(self, datasource_parameters: dict[str, Any]) -> DatasourceGetPagesResponse:
         if self._is_cloud():
@@ -70,12 +45,14 @@ class ConfluenceDataSource(OnlineDocumentDatasource):
         return self._get_pages_server()
 
     def _get_pages_cloud(self) -> DatasourceGetPagesResponse:
-        cloud_id = self.runtime.credentials.get("workspace_id")
-        if not cloud_id:
-            cloud_id = self._get_cloud_id()
+        access_token = self.runtime.credentials.get("access_token")
+        workspace_id = self.runtime.credentials.get("workspace_id")
+
+        if not access_token:
+            raise ValueError("Access token not found in credentials")
 
         headers = self._auth_headers()
-        url = f"{self._CLOUD_API_BASE}/{cloud_id}/wiki/api/v2/pages"
+        url = f"{self._CLOUD_API_BASE}/{workspace_id}/wiki/api/v2/pages"
         params = {
             "limit": 100,
             "sort": "-modified-date",
@@ -119,16 +96,16 @@ class ConfluenceDataSource(OnlineDocumentDatasource):
         online_document_info = OnlineDocumentInfo(
             workspace_name=workspace_name,
             workspace_icon=workspace_icon,
-            workspace_id=str(cloud_id),
+            workspace_id=str(workspace_id),
             pages=all_pages,
             total=len(all_pages),
         )
         return DatasourceGetPagesResponse(result=[online_document_info])
 
     def _get_pages_server(self) -> DatasourceGetPagesResponse:
-        base_url = self._get_server_base_url()
+        server_url = (self.runtime.credentials.get("server_url") or "").rstrip("/")
         headers = self._auth_headers()
-        url = f"{base_url}/rest/api/content"
+        url = f"{server_url}/rest/api/content"
         params = {
             "type": "page",
             "limit": 100,
@@ -171,14 +148,13 @@ class ConfluenceDataSource(OnlineDocumentDatasource):
             else:
                 break
 
-        parsed_url = urllib.parse.urlparse(base_url)
+        parsed_url = urllib.parse.urlparse(server_url)
         workspace_name = f"Confluence ({parsed_url.netloc})"
-        workspace_id = base_url
 
         online_document_info = OnlineDocumentInfo(
             workspace_name=workspace_name,
             workspace_icon="",
-            workspace_id=workspace_id,
+            workspace_id=server_url,
             pages=all_pages,
             total=len(all_pages),
         )
@@ -191,12 +167,16 @@ class ConfluenceDataSource(OnlineDocumentDatasource):
             yield from self._get_content_server(page)
 
     def _get_content_cloud(self, page: GetOnlineDocumentPageContentRequest) -> Generator[DatasourceMessage, None, None]:
-        cloud_id = self.runtime.credentials.get("workspace_id")
-        if not cloud_id:
-            cloud_id = self._get_cloud_id()
+        access_token = self.runtime.credentials.get("access_token")
+        workspace_id = self.runtime.credentials.get("workspace_id")
+
+        if not access_token:
+            raise ValueError("Access token not found in credentials")
+        if not workspace_id:
+            raise ValueError("Workspace ID not found in credentials")
 
         headers = self._auth_headers()
-        url = f"{self._CLOUD_API_BASE}/{cloud_id}/wiki/api/v2/pages/{page.page_id}"
+        url = f"{self._CLOUD_API_BASE}/{workspace_id}/wiki/api/v2/pages/{page.page_id}"
         params = {"body-format": "storage"}
 
         resp = requests.get(url, headers=headers, params=params, timeout=30)
@@ -218,13 +198,13 @@ class ConfluenceDataSource(OnlineDocumentDatasource):
 
         yield self.create_variable_message("content", content_text)
         yield self.create_variable_message("page_id", page.page_id)
-        yield self.create_variable_message("workspace_id", page.workspace_id or str(cloud_id))
+        yield self.create_variable_message("workspace_id", page.workspace_id or str(workspace_id))
         yield self.create_variable_message("title", page_title)
 
     def _get_content_server(self, page: GetOnlineDocumentPageContentRequest) -> Generator[DatasourceMessage, None, None]:
-        base_url = self._get_server_base_url()
+        server_url = (self.runtime.credentials.get("server_url") or "").rstrip("/")
         headers = self._auth_headers()
-        url = f"{base_url}/rest/api/content/{page.page_id}"
+        url = f"{server_url}/rest/api/content/{page.page_id}"
         params = {"expand": "body.storage"}
 
         resp = requests.get(url, headers=headers, params=params, timeout=30)
@@ -240,7 +220,7 @@ class ConfluenceDataSource(OnlineDocumentDatasource):
 
         yield self.create_variable_message("content", content_text)
         yield self.create_variable_message("page_id", page.page_id)
-        yield self.create_variable_message("workspace_id", page.workspace_id or base_url)
+        yield self.create_variable_message("workspace_id", page.workspace_id or server_url)
         yield self.create_variable_message("title", page_title)
 
     def _html_to_text(self, html: str) -> str:
