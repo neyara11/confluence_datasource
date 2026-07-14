@@ -1,0 +1,92 @@
+identity:
+  author: langgenius
+  name: confluence_datasource
+  label:
+    en_US: Confluence
+    zh_Hans: Confluence
+    pt_BR: Confluence
+    ja_JP: Confluence
+  description:
+    en_US: Confluence Datasource
+    zh_Hans: Confluence Datasource
+    pt_BR: Confluence Datasource
+    ja_JP: Confluence Datasource
+  icon: icon.svg
+credentials_for_provider:
+  deployment_type:
+    type: select
+    required: true
+    default: cloud
+    label:
+      en_US: Deployment Type
+      zh_Hans: 部署类型
+    options:
+      - value: cloud
+        label:
+          en_US: Confluence Cloud
+          zh_Hans: Confluence Cloud
+      - value: server
+        label:
+          en_US: Confluence Server / Data Center
+          zh_Hans: Confluence Server / Data Center
+  url:
+    type: text-input
+    required: false
+    label:
+      en_US: Confluence URL
+      zh_Hans: Confluence URL
+    placeholder:
+      en_US: "https://your-domain.atlassian.net/wiki"
+      zh_Hans: "https://your-domain.atlassian.net/wiki"
+    help:
+      en_US: Required for Server/Data Center. For Cloud leave empty.
+      zh_Hans: Server/Data Center 必填。Cloud 请留空。
+  email:
+    type: text-input
+    required: false
+    label:
+      en_US: Email
+      zh_Hans: 邮箱
+    placeholder:
+      en_US: "you@example.com"
+      zh_Hans: "you@example.com"
+    help:
+      en_US: Your Atlassian account email (required for Confluence Cloud).
+      zh_Hans: 您的 Atlassian 账户邮箱（Confluence Cloud 必填）。
+  token_type:
+    type: select
+    required: true
+    default: basic
+    label:
+      en_US: Token Type
+      zh_Hans: 令牌类型
+    options:
+      - value: Basic
+        label:
+          en_US: Basic (Confluence Cloud)
+          zh_Hans: Basic (Confluence Cloud)
+      - value: Bearer
+        label:
+          en_US: Bearer (Confluence Server/Data Center)
+          zh_Hans: Bearer (Confluence Server/Data Center)
+  token:
+    type: secret-input
+    required: true
+    label:
+      en_US: API Token
+      zh_Hans: API 令牌
+    placeholder:
+      en_US: "Your Atlassian API token or Personal Access Token"
+      zh_Hans: "您的 Atlassian API 令牌或个人访问令牌"
+    help:
+      en_US: Create an API token from your Atlassian account settings.
+      zh_Hans: 从您的 Atlassian 帐户设置创建 API 令牌。
+    url: https://id.atlassian.com/manage-profile/security/api-tokens
+
+provider_type: online_document
+
+datasources:
+  - datasources/confluence_datasource.yaml
+extra:
+  python:
+    source: provider/confluence_datasource.py
