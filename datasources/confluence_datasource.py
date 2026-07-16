@@ -53,15 +53,16 @@ class ConfluenceDataSource(OnlineDocumentDatasource):
 
         headers = self._auth_headers()
         url = f"{self._CLOUD_API_BASE}/{workspace_id}/wiki/api/v2/pages"
-        params = {
+        params: dict[str, Any] = {
             "limit": 100,
             "sort": "-modified-date",
         }
 
         all_pages = []
         next_cursor = None
+        max_pages = 10000
 
-        while True:
+        while len(all_pages) < max_pages:
             if next_cursor:
                 params["cursor"] = next_cursor
 
@@ -69,7 +70,11 @@ class ConfluenceDataSource(OnlineDocumentDatasource):
             resp.raise_for_status()
             data = resp.json()
 
-            for item in data.get("results", []):
+            results = data.get("results", [])
+            if not results:
+                break
+
+            for item in results:
                 page = OnlineDocumentPage(
                     page_name=item.get("title", ""),
                     page_id=item.get("id", ""),
@@ -81,13 +86,14 @@ class ConfluenceDataSource(OnlineDocumentDatasource):
                 all_pages.append(page)
 
             links = data.get("_links", {})
-            if links.get("next"):
-                parsed = urllib.parse.urlparse(links["next"])
-                query_params = urllib.parse.parse_qs(parsed.query)
-                next_cursor = query_params.get("cursor", [None])[0]
-                if not next_cursor:
-                    break
-            else:
+            if not links.get("next"):
+                break
+
+            parsed = urllib.parse.urlparse(links["next"])
+            query_params = urllib.parse.parse_qs(parsed.query)
+            cursors = query_params.get("cursor", [None])
+            next_cursor = cursors[0]
+            if not next_cursor:
                 break
 
         workspace_name = self.runtime.credentials.get("workspace_name", "Confluence")
@@ -106,24 +112,35 @@ class ConfluenceDataSource(OnlineDocumentDatasource):
         server_url = (self.runtime.credentials.get("server_url") or "").rstrip("/")
         headers = self._auth_headers()
         url = f"{server_url}/rest/api/content"
-        params = {
+        params: dict[str, Any] = {
             "type": "page",
             "limit": 100,
-            "orderby": "lastmodified desc",
         }
 
         all_pages = []
-        next_start = 0
+        next_start: int | None = None
+        seen_starts: set[int] = set()
+        max_pages = 10000
 
-        while True:
-            if next_start:
+        while len(all_pages) < max_pages:
+            if next_start is not None:
+                if next_start in seen_starts:
+                    logger.warning(
+                        f"Pagination loop detected: start={next_start} already seen, stopping"
+                    )
+                    break
+                seen_starts.add(next_start)
                 params["start"] = next_start
 
             resp = requests.get(url, headers=headers, params=params, timeout=30)
             resp.raise_for_status()
             data = resp.json()
 
-            for item in data.get("results", []):
+            results = data.get("results", [])
+            if not results:
+                break
+
+            for item in results:
                 parent_id = ""
                 ancestors = item.get("ancestors", [])
                 if ancestors:
@@ -140,13 +157,19 @@ class ConfluenceDataSource(OnlineDocumentDatasource):
                 all_pages.append(page)
 
             links = data.get("_links", {})
-            if links.get("next"):
-                parsed = urllib.parse.urlparse(links["next"])
-                query_params = urllib.parse.parse_qs(parsed.query)
-                start_vals = query_params.get("start", ["0"])
-                next_start = int(start_vals[0])
-            else:
+            if not links.get("next"):
                 break
+
+            parsed = urllib.parse.urlparse(links["next"])
+            query_params = urllib.parse.parse_qs(parsed.query)
+            start_vals = query_params.get("start", [])
+            if not start_vals:
+                logger.warning(
+                    f"No 'start' parameter in next link: {links['next']}, stopping pagination"
+                )
+                break
+
+            next_start = int(start_vals[0])
 
         parsed_url = urllib.parse.urlparse(server_url)
         workspace_name = f"Confluence ({parsed_url.netloc})"

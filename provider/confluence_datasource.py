@@ -160,6 +160,7 @@ class ConfluenceDatasourceProvider(DatasourceProvider):
                 name=credentials.get("workspace_name", "Confluence"),
                 avatar_url=credentials.get("workspace_icon", ""),
                 credentials=dict(credentials),
+                expires_at=-1,
             )
 
         refresh_token = credentials.get("refresh_token")
@@ -197,4 +198,60 @@ class ConfluenceDatasourceProvider(DatasourceProvider):
         )
 
     def _validate_credentials(self, credentials: Mapping[str, Any]):
-        pass
+        deployment_type = credentials.get("deployment_type", "cloud")
+
+        if deployment_type == "server":
+            server_url = (credentials.get("server_url") or "").rstrip("/")
+            server_token_type = credentials.get("server_token_type") or "Bearer"
+            server_token = credentials.get("server_token") or ""
+
+            if not server_url:
+                raise ToolProviderCredentialValidationError("Confluence URL is required.")
+            if not server_token:
+                raise ToolProviderCredentialValidationError("API Token is required.")
+
+            headers = {
+                "Authorization": f"{server_token_type} {server_token}",
+                "Accept": "application/json",
+            }
+            try:
+                resp = requests.get(
+                    f"{server_url}/rest/api/space?limit=1",
+                    headers=headers,
+                    timeout=30,
+                )
+                if resp.status_code >= 400:
+                    raise ToolProviderCredentialValidationError(
+                        f"Connection failed (HTTP {resp.status_code}). Verify URL and token."
+                    )
+            except requests.RequestException as e:
+                raise ToolProviderCredentialValidationError(
+                    f"Connection failed: {e}"
+                ) from e
+        else:
+            access_token = credentials.get("access_token") or ""
+            workspace_id = credentials.get("workspace_id") or ""
+
+            if not access_token:
+                raise ToolProviderCredentialValidationError("Access Token is required.")
+            if not workspace_id:
+                raise ToolProviderCredentialValidationError("Workspace ID is required.")
+
+            headers = {
+                "Authorization": f"Bearer {access_token}",
+                "Accept": "application/json",
+            }
+            try:
+                resp = requests.get(
+                    f"{self._API_BASE}/{workspace_id}/wiki/api/v2/spaces?limit=1",
+                    headers=headers,
+                    timeout=30,
+                )
+                if resp.status_code >= 400:
+                    raise ToolProviderCredentialValidationError(
+                        f"Connection failed (HTTP {resp.status_code}). Verify credentials."
+                    )
+            except requests.RequestException as e:
+                raise ToolProviderCredentialValidationError(
+                    f"Connection failed: {e}"
+                ) from e
